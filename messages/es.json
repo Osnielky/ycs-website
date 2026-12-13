@@ -97,7 +97,12 @@
     "video2Quote": "Resultados reales de una paciente real.",
     "video3Name": "Anabel — New Jersey",
     "video3Procedure": "Lipo + BBL",
-    "video3Quote": "Resultados reales de una paciente real."
+    "video3Quote": "Resultados reales de una paciente real.",
+    "video4Name": "Historia de Paciente",
+    "video4Procedure": "Lipo 360",
+    "video4Quote": "Resultados reales de una paciente real.",
+    "prevVideo": "Videos anteriores",
+    "nextVideo": "Videos siguientes"
   },
   "footer": {
     "contactUs": "Contáctenos",

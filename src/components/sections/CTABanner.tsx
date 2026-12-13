@@ -1,25 +1,37 @@
 import { Play, Star } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import VideoCarousel from "./VideoCarousel";
 
 type VideoEntry = {
   id: string;
-  tiktokId: string;
+  /** Where the video is hosted. Leave `videoId` empty to show a "coming soon" card. */
+  source: "tiktok" | "facebook";
+  /** TikTok video ID, or the ID at the end of a facebook.com/reel/{id} link. */
+  videoId: string;
   name: string;
   procedure: string;
   rating: number;
   quote: string;
 };
 
+function embedUrl(video: VideoEntry) {
+  if (video.source === "facebook") {
+    const href = encodeURIComponent(`https://www.facebook.com/reel/${video.videoId}`);
+    return `https://www.facebook.com/plugins/video.php?href=${href}&show_text=false`;
+  }
+  return `https://www.tiktok.com/embed/v2/${video.videoId}`;
+}
+
 function VideoCard({ video, comingSoon }: { video: VideoEntry; comingSoon: string }) {
   return (
     <div className="flex flex-col group">
-      {/* Video area — portrait 9:16 matches TikTok format */}
+      {/* Video area — portrait 9:16 matches TikTok / Reels format */}
       <div className="relative rounded-2xl overflow-hidden aspect-[9/16] bg-navy-dark border border-white/10 group-hover:border-gold/30 transition-colors duration-300">
-        {video.tiktokId ? (
+        {video.videoId ? (
           <iframe
-            src={`https://www.tiktok.com/embed/v2/${video.tiktokId}`}
+            src={embedUrl(video)}
             title={`${video.name} — ${video.procedure} patient testimonial`}
-            allow="encrypted-media"
+            allow="encrypted-media; picture-in-picture; web-share"
             allowFullScreen
             loading="lazy"
             className="absolute inset-0 w-full h-full"
@@ -62,8 +74,18 @@ export default async function CTABanner() {
 
   const videos: VideoEntry[] = [
     {
+      id: "v4",
+      source: "facebook",
+      videoId: "2708223082924436",
+      name: t("video4Name"),
+      procedure: t("video4Procedure"),
+      rating: 5,
+      quote: t("video4Quote"),
+    },
+    {
       id: "v1",
-      tiktokId: "7642393826211925279",
+      source: "tiktok",
+      videoId: "7642393826211925279",
       name: t("video1Name"),
       procedure: t("video1Procedure"),
       rating: 5,
@@ -71,7 +93,8 @@ export default async function CTABanner() {
     },
     {
       id: "v2",
-      tiktokId: "7356006842247712046",
+      source: "tiktok",
+      videoId: "7356006842247712046",
       name: t("video2Name"),
       procedure: t("video2Procedure"),
       rating: 5,
@@ -79,7 +102,8 @@ export default async function CTABanner() {
     },
     {
       id: "v3",
-      tiktokId: "7403557762489257246",
+      source: "tiktok",
+      videoId: "7403557762489257246",
       name: t("video3Name"),
       procedure: t("video3Procedure"),
       rating: 5,
@@ -105,12 +129,12 @@ export default async function CTABanner() {
           </p>
         </div>
 
-        {/* Video grid — portrait ratio for phone-recorded testimonials */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+        {/* Swipeable row — portrait ratio for phone-recorded testimonials */}
+        <VideoCarousel prevLabel={t("prevVideo")} nextLabel={t("nextVideo")}>
           {videos.map((v) => (
             <VideoCard key={v.id} video={v} comingSoon={t("comingSoon")} />
           ))}
-        </div>
+        </VideoCarousel>
       </div>
     </section>
   );
