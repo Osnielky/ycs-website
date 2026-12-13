@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Script from "next/script";
 import { GA_ID, trackEvent } from "@/lib/analytics";
+import { captureFirstTouch } from "@/lib/lead-source";
 
 /**
  * Loads Google Analytics 4 when NEXT_PUBLIC_GA_ID is set (renders nothing otherwise),
@@ -10,6 +11,11 @@ import { GA_ID, trackEvent } from "@/lib/analytics";
  * so calls and chats can be counted as leads alongside form submissions.
  */
 export default function Analytics() {
+  // Remember how the visitor arrived (kept in their browser, sent only with a lead form).
+  useEffect(() => {
+    captureFirstTouch();
+  }, []);
+
   useEffect(() => {
     if (!GA_ID) return;
     const onClick = (e: MouseEvent) => {

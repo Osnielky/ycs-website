@@ -116,6 +116,8 @@
     "termsOfService": "Terms of Service",
     "mobileBook": "Book",
     "mobileCall": "Call",
+    "mobileWhatsApp": "WhatsApp",
+    "whatsappPrefill": "Hi, I'd like information about a free consultation.",
     "mobileText": "Text",
     "navHome": "HOME",
     "navProcedures": "PROCEDURES",

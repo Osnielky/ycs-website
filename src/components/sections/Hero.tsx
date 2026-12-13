@@ -10,6 +10,7 @@ import * as z from "zod/mini"; // tree-shakable build: the full "zod" entry adds
 import { useLocale, useTranslations } from "next-intl";
 import { googleReviews, googleRatingLabel } from "@/data/reviews";
 import { trackLead } from "@/lib/analytics";
+import { getLeadSource } from "@/lib/lead-source";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 /* ── Add more images to public/hero/ as 2.jpg, 3.jpg … to extend the slideshow ── */
@@ -71,7 +72,7 @@ export default function Hero() {
       const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, locale }),
+        body: JSON.stringify({ ...data, locale, source: getLeadSource("hero") }),
       });
       if (!res.ok) throw new Error(`Lead request failed: ${res.status}`);
       trackLead("hero");

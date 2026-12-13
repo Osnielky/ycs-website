@@ -8,6 +8,7 @@ import * as z from "zod/mini"; // tree-shakable build: the full "zod" entry adds
 import { X, Phone, Calendar, CheckCircle, Clock, ChevronLeft } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { trackLead } from "@/lib/analytics";
+import { getLeadSource } from "@/lib/lead-source";
 
 type Step = "choose" | "form" | "success";
 type ApptType = "asap" | "scheduled";
@@ -113,6 +114,7 @@ export default function ConsultationModal({ procedure, onClose }: Props) {
           type:           apptType,
           scheduled_date: apptType === "scheduled" ? selectedDate : undefined,
           scheduled_time: apptType === "scheduled" ? selectedTime : undefined,
+          source:         getLeadSource("consultation_modal"),
         }),
       });
 

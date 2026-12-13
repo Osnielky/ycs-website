@@ -7,6 +7,7 @@ import * as z from "zod/mini"; // tree-shakable build: the full "zod" entry adds
 import { CheckCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { trackLead } from "@/lib/analytics";
+import { getLeadSource } from "@/lib/lead-source";
 
 export default function FooterContactForm() {
   const t = useTranslations("footerForm");
@@ -41,7 +42,7 @@ export default function FooterContactForm() {
       const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, locale }),
+        body: JSON.stringify({ ...data, locale, source: getLeadSource("footer") }),
       });
       if (!res.ok) throw new Error(`Lead request failed: ${res.status}`);
       trackLead("footer");

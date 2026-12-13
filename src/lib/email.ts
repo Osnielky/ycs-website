@@ -99,6 +99,11 @@ export async function sendLeadEmail(lead: {
   email?: string;
   procedure?: string;
   message?: string;
+  /** Where the lead came from, e.g. "Google Ads". */
+  channel?: string;
+  /** Page the form was submitted from. */
+  page?: string;
+  campaign?: string;
 }) {
   if (!process.env.RESEND_API_KEY) throw new Error("RESEND_API_KEY not set");
 
@@ -116,6 +121,9 @@ export async function sendLeadEmail(lead: {
       email          ? row("Email",     `<a href="mailto:${email}" style="color:#c9a46e;text-decoration:none;">${email}</a>`) : "",
       lead.procedure ? row("Procedure", esc(lead.procedure)) : "",
       lead.message   ? row("Message",   esc(lead.message))   : "",
+      lead.channel   ? row("Source",    esc(lead.channel))   : "",
+      lead.campaign  ? row("Campaign",  esc(lead.campaign))  : "",
+      lead.page      ? row("Page",      esc(lead.page))      : "",
       row("Time",      new Date().toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "full", timeStyle: "short" })),
     )}`;
 

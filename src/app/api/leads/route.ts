@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { sendLeadConfirmationEmail, sendLeadEmail } from "@/lib/email";
+import { sendClinicAlert } from "@/lib/alerts";
+import { channelOf } from "@/lib/lead-source";
+import { leadSourceSchema, sourceColumns } from "@/lib/lead-source-server";
 
 const schema = z.object({
   name: z.string().min(2),
@@ -11,6 +14,7 @@ const schema = z.object({
   message: z.string().optional(),
   smsConsent: z.boolean().optional(),
   locale: z.enum(["en", "es"]).optional(),
+  source: leadSourceSchema,
 });
 
 const getSupabase = () => createClient(
@@ -82,9 +86,11 @@ export async function POST(req: NextRequest) {
     // Email addresses are compared case-insensitively everywhere, so keep one form.
     const lead = { ...parsed.data, email: parsed.data.email?.trim().toLowerCase() };
 
+    const channel = lead.source ? channelOf(lead.source) : undefined;
+
     let saved = false;
     try {
-      const { error } = await getSupabase().from("leads").insert([{
+      const row = {
         name: lead.name,
         phone: lead.phone,
         email: lead.email ?? null,
@@ -92,7 +98,14 @@ export async function POST(req: NextRequest) {
         message: lead.message ?? null,
         sms_consent: lead.smsConsent ?? false,
         created_at: new Date().toISOString(),
-      }]);
+      };
+      let { error } = await getSupabase().from("leads").insert([{ ...row, ...sourceColumns(lead.source) }]);
+      if (error && lead.source) {
+        // Most likely the source columns don't exist yet (migration 003 not run).
+        // The lead matters more than its source: save it without.
+        console.error("[YCS Lead] Insert with source failed, retrying without:", error.message);
+        ({ error } = await getSupabase().from("leads").insert([row]));
+      }
       if (error) console.error("[YCS Lead] Supabase error:", error.message);
       else saved = true;
     } catch (err) {
@@ -101,21 +114,31 @@ export async function POST(req: NextRequest) {
 
     if (saved) console.log("[YCS Lead saved]", lead.name, lead.phone);
 
-    // Email is sent regardless of the DB result so a database outage can't
-    // silently drop leads. Awaited so Cloud Run doesn't cut it off post-response.
+    // Email and text alert are sent regardless of the DB result so a database
+    // outage can't silently drop leads. Awaited (together) so Cloud Run doesn't
+    // cut them off post-response. The text alert never throws.
     let emailed = false;
-    try {
-      await sendLeadEmail({
+    const [emailResult, alertsSent] = await Promise.allSettled([
+      sendLeadEmail({
         name:      lead.name,
         phone:     lead.phone,
         email:     lead.email,
         procedure: lead.procedure,
         message:   lead.message,
-      });
+        channel,
+        page:      lead.source?.page,
+        campaign:  lead.source?.utmCampaign,
+      }),
+      sendClinicAlert({ name: lead.name, phone: lead.phone, kind: "lead", channel }),
+    ]);
+    if (emailResult.status === "fulfilled") {
       emailed = true;
       console.log("[YCS Email] Lead notification sent for:", lead.name);
-    } catch (err) {
-      console.error("[YCS Email] Lead notification FAILED for:", lead.name, err);
+    } else {
+      console.error("[YCS Email] Lead notification FAILED for:", lead.name, emailResult.reason);
+    }
+    if (alertsSent.status === "fulfilled" && alertsSent.value > 0) {
+      console.log(`[YCS Alert] ${alertsSent.value} text alert(s) sent for:`, lead.name);
     }
 
     if (!saved && !emailed) {

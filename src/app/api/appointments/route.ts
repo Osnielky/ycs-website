@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { sendAppointmentEmail } from "@/lib/email";
+import { sendClinicAlert } from "@/lib/alerts";
+import { channelOf } from "@/lib/lead-source";
+import { leadSourceSchema, sourceColumns } from "@/lib/lead-source-server";
 
 const schema = z.object({
   name:           z.string().min(2),
@@ -10,6 +13,7 @@ const schema = z.object({
   type:           z.enum(["asap", "scheduled"]),
   scheduled_date: z.string().optional(), // "YYYY-MM-DD"
   scheduled_time: z.string().optional(), // "9:00 AM"
+  source:         leadSourceSchema,
 });
 
 const getSupabase = () => createClient(
@@ -29,7 +33,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { name, phone, procedure, type, scheduled_date, scheduled_time } = parsed.data;
+    const { name, phone, procedure, type, scheduled_date, scheduled_time, source } = parsed.data;
 
     // ── 1. Find existing lead by phone, or create a new one ──────────────────
     let leadId: string;
@@ -45,16 +49,26 @@ export async function POST(req: NextRequest) {
       leadId = existing.id;
       console.log(`[YCS Appt] Existing lead ${leadId} matched by phone ${phone}`);
     } else {
-      const { data: newLead, error: leadErr } = await getSupabase()
+      const row = {
+        name,
+        phone,
+        procedure: procedure ?? null,
+        created_at: new Date().toISOString(),
+      };
+      let { data: newLead, error: leadErr } = await getSupabase()
         .from("leads")
-        .insert([{
-          name,
-          phone,
-          procedure: procedure ?? null,
-          created_at: new Date().toISOString(),
-        }])
+        .insert([{ ...row, ...sourceColumns(source) }])
         .select("id")
         .single();
+      if (leadErr && source) {
+        // Source columns missing (migration 003 not run): keep the lead, drop the source.
+        console.error("[YCS Appt] Insert with source failed, retrying without:", leadErr.message);
+        ({ data: newLead, error: leadErr } = await getSupabase()
+          .from("leads")
+          .insert([row])
+          .select("id")
+          .single());
+      }
 
       if (leadErr || !newLead) {
         console.error("[YCS Appt] Lead creation error:", leadErr?.message);
@@ -88,6 +102,15 @@ export async function POST(req: NextRequest) {
     console.log(
       `[YCS Appt] ${type.toUpperCase()} | ${name} (${phone}) | ${procedure ?? "—"} | appt: ${appt.id}`
     );
+
+    // Text the front desk. Awaited so Cloud Run doesn't cut it off; it has a
+    // short timeout and never throws.
+    await sendClinicAlert({
+      name,
+      phone,
+      kind: type === "asap" ? "call-me-now" : "appointment",
+      channel: source ? channelOf(source) : undefined,
+    });
 
     // Fire-and-forget — never blocks the response
     sendAppointmentEmail({

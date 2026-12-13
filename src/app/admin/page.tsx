@@ -12,6 +12,10 @@ type Lead = {
   message: string | null;
   sms_consent: boolean;
   created_at: string;
+  // Present once supabase/migrations/003_lead_source.sql has been run.
+  channel?: string | null;
+  source_page?: string | null;
+  utm_campaign?: string | null;
 };
 
 export default async function AdminDashboard() {
@@ -150,7 +154,7 @@ export default async function AdminDashboard() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-100">
                 <tr>
-                  {["Date", "Name", "Phone", "Email", "Procedure", "SMS Consent"].map((h) => (
+                  {["Date", "Name", "Phone", "Email", "Procedure", "Source", "SMS Consent"].map((h) => (
                     <th key={h} className="text-left text-xs text-gray-400 tracking-wider uppercase px-6 py-3 font-medium">
                       {h}
                     </th>
@@ -180,6 +184,20 @@ export default async function AdminDashboard() {
                       )}
                     </td>
                     <td className="px-6 py-4">
+                      {l.channel ? (
+                        <>
+                          <span className="text-navy text-xs font-medium whitespace-nowrap">{l.channel}</span>
+                          {(l.utm_campaign || l.source_page) && (
+                            <span className="block text-gray-400 text-xs max-w-[14rem] truncate" title={[l.utm_campaign, l.source_page].filter(Boolean).join(" · ")}>
+                              {[l.utm_campaign, l.source_page].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-gray-300">—</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
                       <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
                         l.sms_consent
                           ? "bg-green-50 text-green-600"
@@ -192,7 +210,7 @@ export default async function AdminDashboard() {
                 ))}
                 {recent.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
+                    <td colSpan={7} className="px-6 py-12 text-center text-gray-400">
                       No leads yet. They will appear here once visitors submit the form.
                     </td>
                   </tr>
